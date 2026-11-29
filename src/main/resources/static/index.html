@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>Filmlik</title>
+    <style>
+        body { font-family: Arial, sans-serif; max-width: 850px; margin: 40px auto; background: #141414; color: #eee; }
+        h2 { color: #e50914; }
+        input, select { padding: 6px; margin: 4px; }
+        button { padding: 6px 12px; cursor: pointer; border: none; border-radius: 4px; background: #e50914; color: white; }
+        button.gri { background: #555; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border-bottom: 1px solid #333; padding: 8px; text-align: left; }
+        th { color: #aaa; }
+    </style>
+</head>
+<body>
+<h2>🎬 Filmlik – Film Takip</h2>
+
+<form id="form">
+    <input id="baslik" placeholder="Film adı" required>
+    <input id="yonetmen" placeholder="Yönetmen">
+    <input id="yil" type="number" placeholder="Yıl" style="width:80px">
+    <input id="tur" placeholder="Tür">
+    <input id="puan" type="number" min="1" max="10" placeholder="Puan" style="width:70px">
+    <label><input id="izlendi" type="checkbox"> İzlendi</label>
+    <button type="submit">Ekle</button>
+</form>
+
+<div style="margin-top:20px">
+    <button class="gri" onclick="filtre('')">Hepsi</button>
+    <button class="gri" onclick="filtre('/izlenenler')">İzlediklerim</button>
+    <button class="gri" onclick="filtre('/izlenecekler')">İzleyeceklerim</button>
+    <span id="ozet" style="margin-left:15px; color:#aaa"></span>
+</div>
+
+<table>
+    <thead>
+    <tr><th>Film</th><th>Yönetmen</th><th>Yıl</th><th>Tür</th><th>Puan</th><th>Durum</th><th></th></tr>
+    </thead>
+    <tbody id="liste"></tbody>
+</table>
+
+<script>
+    const API = "/api/filmler";
+    let aktifFiltre = "";
+
+    function filtre(f) {
+        aktifFiltre = f;
+        listele();
+    }
+
+    async function listele() {
+        const cevap = await fetch(API + aktifFiltre);
+        const filmler = await cevap.json();
+
+        // Ozet: kac film izlendi, izlenenlerin ortalama puani
+        const izlenen = filmler.filter(f => f.izlendi);
+        const puanlilar = izlenen.filter(f => f.puan);
+        const ortalama = puanlilar.length
+            ? (puanlilar.reduce((t, f) => t + f.puan, 0) / puanlilar.length).toFixed(1)
+            : "-";
+        document.getElementById("ozet").textContent =
+            `${filmler.length} film · ${izlenen.length} izlendi · ortalama puan: ${ortalama}`;
+
+        const tbody = document.getElementById("liste");
+        tbody.innerHTML = "";
+        filmler.forEach(f => {
+            tbody.innerHTML += `<tr>
+                <td>${f.baslik}</td>
+                <td>${f.yonetmen ?? ""}</td>
+                <td>${f.yil ?? ""}</td>
+                <td>${f.tur ?? ""}</td>
+                <td>${f.puan ? "⭐ " + f.puan : "-"}</td>
+                <td><button class="gri" onclick="izlendi(${f.id})">${f.izlendi ? "✔ İzlendi" : "İzlenecek"}</button></td>
+                <td><button onclick="sil(${f.id})">Sil</button></td>
+            </tr>`;
+        });
+    }
+
+
+    document.getElementById("form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const film = {
+            baslik: document.getElementById("baslik").value,
+            yonetmen: document.getElementById("yonetmen").value,
+            yil: document.getElementById("yil").value || null,
+            tur: document.getElementById("tur").value,
+            puan: document.getElementById("puan").value || null,
+            izlendi: document.getElementById("izlendi").checked
+        };
+        await fetch(API, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(film)
+        });
+        e.target.reset();
+        listele();
+    });
+
+    async function izlendi(id) {
+        await fetch(API + "/" + id + "/izlendi", { method: "PUT" });
+        listele();
+    }
+
+    async function sil(id) {
+        await fetch(API + "/" + id, { method: "DELETE" });
+        listele();
+    }
+
+    listele();
+</script>
+</body>
+</html>
